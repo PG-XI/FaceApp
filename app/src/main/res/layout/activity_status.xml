@@ -2,21 +2,23 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#99000000">
+    android:background="#C2081020"
+    android:fitsSystemWindows="true">
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="24dp"
-        android:background="#FFF6F8FA">
+        android:layout_margin="20dp"
+        android:background="@drawable/bg_card">
 
         <TextView
             android:id="@+id/tvStatusDetail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
-            android:padding="16dp"
-            android:textColor="#212121"
-            android:textSize="14sp" />
+            android:lineSpacingExtra="3dp"
+            android:padding="20dp"
+            android:textColor="#D9E4F7"
+            android:textSize="13sp" />
     </ScrollView>
 </FrameLayout>

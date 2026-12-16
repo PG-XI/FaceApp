@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.os.Trace
 import android.util.Log
 import android.util.Size
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -61,10 +62,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var overlayView: OverlayView
     private lateinit var tvStatus: TextView
-    private lateinit var tvResult: TextView
+    private lateinit var tvDet: TextView
+    private lateinit var tvRec: TextView
+    private lateinit var tvLive: TextView
+    private lateinit var tvIpc: TextView
+    private lateinit var tvNote: TextView
     private lateinit var btnMode: Button
     private lateinit var btnPool: Button
     private lateinit var btnLimit: Button
+    private var registerMode = false
+    private var pendingAutoRegister = false
 
     // 生产者：CameraX 帧回调线程，只做帧转正 + 信号量准入 + 投递，不跑模型
     private lateinit var analysisExecutor: ExecutorService
@@ -169,7 +176,14 @@ class MainActivity : ComponentActivity() {
         previewView = findViewById(R.id.previewView)
         overlayView = findViewById(R.id.overlayView)
         tvStatus = findViewById(R.id.tvStatus)
-        tvResult = findViewById(R.id.tvResult)
+        tvDet = findViewById(R.id.tvDet)
+        tvRec = findViewById(R.id.tvRec)
+        tvLive = findViewById(R.id.tvLive)
+        tvIpc = findViewById(R.id.tvIpc)
+        tvNote = findViewById(R.id.tvNote)
+        registerMode = intent.getBooleanExtra(EXTRA_REGISTER_MODE, false)
+        pendingAutoRegister = registerMode
+        findViewById<View>(R.id.rowRegister).visibility = if (registerMode) View.VISIBLE else View.GONE
         btnMode = findViewById(R.id.btnMode)
         btnPool = findViewById(R.id.btnPool)
         btnLimit = findViewById(R.id.btnLimit)
@@ -197,7 +211,7 @@ class MainActivity : ComponentActivity() {
             try {
                 detector = ScrfdDetector(applicationContext)
             } catch (t: Throwable) {
-                runOnUiThread { tvResult.text = "检测模型加载失败: ${t.message}" }
+                runOnUiThread { setNote("检测模型加载失败: ${t.message}") }
             }
             if (!AppState.dualMode) loadLocalModels()
         }
@@ -234,7 +248,7 @@ class MainActivity : ComponentActivity() {
                 recognizer = ArcFaceRecognizer(applicationContext)
             } catch (t: Throwable) {
                 ok = false
-                runOnUiThread { tvResult.text = "识别模型加载失败: ${t.message}" }
+                runOnUiThread { setNote("识别模型加载失败: ${t.message}") }
             }
         }
         if (liveness == null) {
@@ -242,12 +256,12 @@ class MainActivity : ComponentActivity() {
                 liveness = LivenessDetector(applicationContext)
             } catch (t: Throwable) {
                 ok = false
-                runOnUiThread { tvResult.text = "活体模型加载失败: ${t.message}" }
+                runOnUiThread { setNote("活体模型加载失败: ${t.message}") }
             }
         }
         if (ok) {
             runOnUiThread {
-                tvResult.text = "模型已加载（检测+识别+活体，单进程）  已注册 ${templateStore.size()} 人"
+                setNote("模型已加载（检测+识别+活体，单进程）  已注册 ${templateStore.size()} 人")
             }
         }
     }
@@ -591,7 +605,7 @@ class MainActivity : ComponentActivity() {
                                 pReal = res.livenessScore
                                 liveMs = res.liveMs
                                 recMs = res.recMs
-                                ipcLine = "\nIPC: #%d  往返 %.2f ms（纯开销 %.2f ms）  服务 PID %d"
+                                ipcLine = "\nIPC: #%d  往返 %.2f ms  纯开销 %.2f ms  PID %d"
                                     .format(res.requestId, ipcMs, netMs, res.serverPid)
                             } else {
                                 AppState.recordIpcFail(false)
@@ -700,7 +714,16 @@ class MainActivity : ComponentActivity() {
                     } else if (!hasFace) {
                         liveEma = null
                     }
-                    tvResult.text = detLine + recLine + liveLine + ipcLine
+                    tvDet.text = detLine
+                    tvRec.text = recLine.removePrefix("\n").ifEmpty { "识别: —" }
+                    tvLive.text = liveLine.removePrefix("\n").ifEmpty { "活体: —" }
+                    tvIpc.text = ipcLine.removePrefix("\n").ifEmpty { "IPC: —" }
+                    if (pendingAutoRegister && hasFace &&
+                        (if (AppState.dualMode) inference != null else recognizer != null)
+                    ) {
+                        pendingAutoRegister = false
+                        onRegisterClick()
+                    }
 
                     val uiDoneNs = SystemClock.elapsedRealtimeNanos()
                     AppState.lastUiMs = (uiDoneNs - uiStart) / 1_000_000f
@@ -734,7 +757,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun setNote(msg: String) {
+        tvNote.text = msg
+        tvNote.visibility = if (msg.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun onRegisterClick() {
+        if (!registerMode) return
+        pendingAutoRegister = false
         if (AppState.dualMode) {
             if (inference == null) {
                 Toast.makeText(this, "推理服务尚未连接（${AppState.serviceState}）", Toast.LENGTH_SHORT).show()
@@ -811,6 +841,7 @@ class MainActivity : ComponentActivity() {
 
     /** 模板管理：列出已注册模板，点击可删除（持久化到 files/face_templates.txt） */
     private fun onTemplatesClick() {
+        if (!registerMode) return
         val names = templateStore.names()
         if (names.isEmpty()) {
             Toast.makeText(this, "尚未注册任何模板", Toast.LENGTH_SHORT).show()
@@ -894,15 +925,16 @@ class MainActivity : ComponentActivity() {
         inferPool?.shutdownNow()
     }
 
-    private companion object {
-        const val MATCH_THRESHOLD = 0.45f
-        const val LIVE_EMA_ALPHA = 0.3f
-        const val IPC_TIMEOUT_MS = 2000L
-        const val KEY_DUAL_MODE = "dual_mode"
-        const val KEY_POOL_SIZE = "pool_size"
-        const val KEY_LIMIT_ON = "limit_enabled"
-        const val UNLIMITED_MAX_INFLIGHT = 64
-        const val MAX_POOL = 4
-        val ipcCallSeq = AtomicInteger(0)
+    companion object {
+        const val EXTRA_REGISTER_MODE = "register_mode"
+        private const val MATCH_THRESHOLD = 0.45f
+        private const val LIVE_EMA_ALPHA = 0.3f
+        private const val IPC_TIMEOUT_MS = 2000L
+        private const val KEY_DUAL_MODE = "dual_mode"
+        private const val KEY_POOL_SIZE = "pool_size"
+        private const val KEY_LIMIT_ON = "limit_enabled"
+        private const val UNLIMITED_MAX_INFLIGHT = 64
+        private const val MAX_POOL = 4
+        private val ipcCallSeq = AtomicInteger(0)
     }
 }

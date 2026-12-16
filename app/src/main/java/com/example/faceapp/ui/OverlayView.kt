@@ -2,7 +2,6 @@ package com.example.faceapp.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
@@ -27,19 +26,20 @@ class OverlayView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
 
     private val boxPaint = Paint().apply {
-        color = Color.GREEN
+        color = 0xFF5AB0FF.toInt()
         style = Paint.Style.STROKE
         strokeWidth = 3f * density
     }
 
     private val keyPaint = Paint().apply {
-        color = Color.YELLOW
+        color = 0xFFFFD166.toInt()
         style = Paint.Style.FILL
     }
 
     private val textPaint = Paint().apply {
-        color = Color.GREEN
+        color = 0xFFEAF3FF.toInt()
         textSize = 14f * density
+        setShadowLayer(3f * density, 0f, 1f * density, 0xCC000000.toInt())
     }
 
     fun setDetections(list: List<Detection>) {
