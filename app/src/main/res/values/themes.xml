@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FaceApp" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- 状态页：半透明悬浮窗，使 MainActivity 只 onPause 不 onStop，相机与推理保持运行 -->
+    <style name="Theme.FaceApp.Status" parent="Theme.FaceApp">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

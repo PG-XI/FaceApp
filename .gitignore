@@ -1,0 +1,14 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+/.kotlin
+/app/build
+/tools/__pycache__
+/tools/testdata
+~$*
