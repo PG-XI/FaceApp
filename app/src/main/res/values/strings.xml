@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">人脸分析实验</string>
+    <string name="app_name">人脸检测</string>
 </resources>
